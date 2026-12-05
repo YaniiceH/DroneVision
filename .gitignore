@@ -1,0 +1,25 @@
+# Datasets
+datasets/
+
+# Python
+__pycache__/
+*.pyc
+.venv*/
+venv/
+
+# Models
+models/
+*.pt
+*.onnx
+
+# Experiment results
+runs/
+results/
+
+# IDE
+.vscode/
+.idea/
+
+# Secrets
+.env
+.env.*
