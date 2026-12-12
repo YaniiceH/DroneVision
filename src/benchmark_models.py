@@ -1,29 +1,27 @@
+import argparse
+import csv
+import os
+from collections import defaultdict
 from pathlib import Path
 from statistics import mean
-from collections import defaultdict
-import csv
-import numpy as np
-import os
 
+import numpy as np
 from PIL import Image
-from ultralytics import YOLO
 from pycocotools.coco import COCO
 from pycocotools.cocoeval import COCOeval
+from ultralytics import YOLO
 
 ROOT = Path(__file__).resolve().parents[1]
 DATASET = ROOT / "datasets" / "VisDrone2019-VID-val"
 
 YOLO_DATASET = Path(
-    os.environ.get(
-        "DRONEVISION_DATASET",
-        str(ROOT / "datasets" / "visdrone_yolo")
-    )
+    os.environ.get("DRONEVISION_DATASET", str(ROOT / "datasets" / "visdrone_yolo"))
 )
 
 IMAGES = YOLO_DATASET / "images" / "val"
 RESULTS = ROOT / "results"
 
-MODELS = ["yolo11n.pt", "yolo11n_visdrone.pt"]
+
 
 RESULTS.mkdir(exist_ok=True)
 
@@ -34,7 +32,6 @@ def prepare_ground_truth():
     image_ids = {}
 
     for sequence in sorted((DATASET / "sequences").iterdir()):
-
         if not sequence.is_dir():
             continue
 
@@ -54,12 +51,9 @@ def prepare_ground_truth():
             with Image.open(frame) as img:
                 width, height = img.size
 
-            images.append({
-                "id": image_id,
-                "file_name": name,
-                "width": width,
-                "height": height
-            })
+            images.append(
+                {"id": image_id, "file_name": name, "width": width, "height": height}
+            )
 
             image_ids[name] = image_id
 
@@ -67,9 +61,7 @@ def prepare_ground_truth():
                 x, y, w, h = values[2:6]
                 score, category = values[6:8]
 
-                ignored = category in (0, 11) or (
-                    category == 4 and score == 0
-                )
+                ignored = category in (0, 11) or (category == 4 and score == 0)
 
                 if not ignored and category != 4:
                     continue
@@ -83,21 +75,23 @@ def prepare_ground_truth():
                 if w <= 0 or h <= 0:
                     continue
 
-                annotations.append({
-                    "id": len(annotations) + 1,
-                    "image_id": image_id,
-                    "category_id": 1,
-                    "bbox": [x1, y1, w, h],
-                    "area": w * h,
-                    "iscrowd": int(ignored)
-                })
+                annotations.append(
+                    {
+                        "id": len(annotations) + 1,
+                        "image_id": image_id,
+                        "category_id": 1,
+                        "bbox": [x1, y1, w, h],
+                        "area": w * h,
+                        "iscrowd": int(ignored),
+                    }
+                )
 
     ground_truth = COCO()
     ground_truth.dataset = {
         "info": {},
         "images": images,
         "annotations": annotations,
-        "categories": [{"id": 1, "name": "car"}]
+        "categories": [{"id": 1, "name": "car"}],
     }
 
     ground_truth.createIndex()
@@ -109,8 +103,7 @@ def benchmark(weights, ground_truth, image_ids):
     print(f"\nBenchmark : {weights}")
 
     model = YOLO(weights)
-    car_id = next(i for i, name in model.names.items()
-                  if name == "car")
+    car_id = next(i for i, name in model.names.items() if name == "car")
 
     params = {
         "device": 0,
@@ -121,7 +114,7 @@ def benchmark(weights, ground_truth, image_ids):
         "conf": 0.001,
         "classes": [car_id],
         "max_det": 300,
-        "verbose": False
+        "verbose": False,
     }
 
     # Echauffement du GPU
@@ -134,11 +127,7 @@ def benchmark(weights, ground_truth, image_ids):
     inference_times = []
     processing_times = []
 
-    results = model.predict(
-        source=str(IMAGES),
-        stream=True,
-        **params
-    )
+    results = model.predict(source=str(IMAGES), stream=True, **params)
 
     for i, result in enumerate(results, start=1):
         image_id = image_ids[Path(result.path).name]
@@ -150,12 +139,14 @@ def benchmark(weights, ground_truth, image_ids):
         scores = result.boxes.conf.cpu().tolist()
 
         for (x1, y1, x2, y2), score in zip(boxes, scores):
-            predictions.append({
-                "image_id": image_id,
-                "category_id": 1,
-                "bbox": [x1, y1, x2 - x1, y2 - y1],
-                "score": score
-            })
+            predictions.append(
+                {
+                    "image_id": image_id,
+                    "category_id": 1,
+                    "bbox": [x1, y1, x2 - x1, y2 - y1],
+                    "score": score,
+                }
+            )
 
         if i % 200 == 0:
             print(f"{i}/{len(image_ids)} frames traitees")
@@ -183,7 +174,7 @@ def benchmark(weights, ground_truth, image_ids):
         selected = np.asarray(item["dtScores"]) >= 0.25
         matched = np.asarray(item["dtMatches"][0]) > 0
         gt_ignore = np.asarray(item["gtIgnore"], dtype=bool)
-        
+
         tp += int((valid & selected & matched).sum())
         fp += int((valid & selected & ~matched).sum())
         total_gt += int((~gt_ignore).sum())
@@ -199,19 +190,24 @@ def benchmark(weights, ground_truth, image_ids):
         "AP_large": evaluator.stats[5],
         "inference_ms": mean(inference_times),
         "processing_ms": mean(processing_times),
-        "FPS": 1000 / mean(processing_times)
+        "FPS": 1000 / mean(processing_times),
     }
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--models", nargs="+", required=True)
+    parser.add_argument("--output", default="benchmark.csv")
+    args = parser.parse_args()
+
     ground_truth, image_ids = prepare_ground_truth()
     scores = []
 
-    for weights in MODELS:
+    for weights in args.models:
         result = benchmark(weights, ground_truth, image_ids)
         scores.append(result)
 
-        with (RESULTS / "benchmark_finetuning.csv").open("w") as file:
+        with (RESULTS / args.output).open("w") as file:
             writer = csv.DictWriter(file, fieldnames=scores[0].keys())
             writer.writeheader()
             writer.writerows(scores)

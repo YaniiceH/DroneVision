@@ -1,8 +1,9 @@
-from pathlib import Path
-from collections import defaultdict
-from PIL import Image
 import os
 import shutil
+from collections import defaultdict
+from pathlib import Path
+
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 DATASETS = ROOT / "datasets"
@@ -22,13 +23,10 @@ def convert_dataset(split):
     total_cars = 0
 
     for sequence in sorted((dataset / "sequences").iterdir()):
-
         if not sequence.is_dir():
             continue
 
-        annotation_file = (
-            dataset / "annotations" / f"{sequence.name}.txt"
-        )
+        annotation_file = dataset / "annotations" / f"{sequence.name}.txt"
 
         annotations = defaultdict(list)
 
@@ -56,7 +54,6 @@ def convert_dataset(split):
             labels = []
 
             for x, y, w, h in annotations[frame_id]:
-
                 x1 = max(0, x)
                 y1 = max(0, y)
                 x2 = min(img_w, x + w)
@@ -70,9 +67,7 @@ def convert_dataset(split):
                 bw = (x2 - x1) / img_w
                 bh = (y2 - y1) / img_h
 
-                labels.append(
-                    f"0 {cx:.6f} {cy:.6f} {bw:.6f} {bh:.6f}"
-                )
+                labels.append(f"0 {cx:.6f} {cy:.6f} {bw:.6f} {bh:.6f}")
 
             destination = images_dir / f"{name}.jpg"
 
@@ -82,9 +77,7 @@ def convert_dataset(split):
                 except OSError:
                     shutil.copy2(frame, destination)
 
-            (labels_dir / f"{name}.txt").write_text(
-                "\n".join(labels)
-            )
+            (labels_dir / f"{name}.txt").write_text("\n".join(labels))
 
             total_frames += 1
             total_cars += len(labels)

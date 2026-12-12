@@ -1,14 +1,15 @@
-from pathlib import Path
 import argparse
 import os
+from pathlib import Path
+
 from ultralytics import YOLO
 
 ROOT = Path(__file__).resolve().parents[1]
 
-DATASET = Path(os.getenv(
-    "DRONEVISION_DATASET",
-    str(ROOT / "datasets" / "visdrone_yolo")
-)) / "dataset.yaml"
+DATASET = (
+    Path(os.getenv("DRONEVISION_DATASET", str(ROOT / "datasets" / "visdrone_yolo")))
+    / "dataset.yaml"
+)
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
@@ -33,5 +34,5 @@ if __name__ == "__main__":
         patience=10,
         seed=42,
         project=str(ROOT / "runs" / "training"),
-        name=f"{Path(args.model).stem}_visdrone"
+        name=f"{Path(args.model).stem}_visdrone",
     )
