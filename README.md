@@ -2,7 +2,7 @@
 
 Projet industriel ESILV - DaVinciHive
 
-Le but du projet est de détecter des voitures à partir de vidéos prises par un drone. 
+Le but du projet est de détecter des voitures à partir de vidéos prises par un drone et d'optimiser les modèles pour une utilisation sur systèmes embarqués
 
 ## Installation
 
@@ -23,33 +23,38 @@ source .venv/bin/activate
 Installer les dépendances :
 
 ```bash
-pip install ultralytics pillow numpy pycocotools
+pip install -r requirements.txt
 ```
+
+Une version de PyTorch compatible avec le GPU utilisé est nécessaire.
 
 ## Dataset
 
-Télécharger les datasets VisDrone2019-VID-train et VisDrone2019-VID-val et les placer dans le dossier datasets.
+On utilise VisDrone2019-VID-train et VisDrone2019-VID-val.
 
-Le dataset contient :
-
-- 24 201 images pour l'entraînement
-- 2 846 images pour la validation
+- 24 201 images d'entraînement
+- 2 846 images de validation
+- 537 122 annotations de voitures
 
 On utilise uniquement la classe voiture.
 
 ## Scripts
 
-- `inspect_dataset.py` : vérifie les images et les annotations.
-- `analyze_dataset.py` : analyse la taille des voitures et leur occultation.
-- `prepare_dataset.py` : convertit les annotations au format YOLO.
-- `train_model.py` : permet d'entraîner les modèles.
-- `benchmark_models.py` : compare les performances des modèles.
+- `download_dataset.py` : téléchargement du dataset.
+- `inspect_dataset.py` : vérification du dataset.
+- `analyze_dataset.py` : analyse de la taille et de l'occlusion des voitures.
+- `prepare_dataset.py` : conversion des annotations au format YOLO.
+- `train_model.py` : entraînement des modèles.
+- `benchmark_models.py` : comparaison des modèles.
+- `benchmark_sahi.py` : comparaison avec et sans SAHI.
+- `benchmark_resolution.py` : comparaison des résolutions.
 
 ## Utilisation
 
-Analyser et préparer le dataset :
+Télécharger et préparer le dataset :
 
 ```bash
+python src/download_dataset.py
 python src/inspect_dataset.py
 python src/analyze_dataset.py
 python src/prepare_dataset.py
@@ -61,17 +66,29 @@ Entraîner un modèle :
 python src/train_model.py --model yolo11n.pt --epochs 30 --batch 32 --imgsz 640
 ```
 
-Comparer deux modèles :
+Comparer les modèles :
 
 ```bash
-python src/benchmark_models.py --models yolo11n.pt yolo11n_visdrone.pt --output benchmark_finetuning.csv
+python src/benchmark_models.py --models yolo11n.pt yolo11n_visdrone.pt
 ```
 
-Les scripts d'entraînement et de benchmark sont actuellement configurés pour utiliser un GPU. Les poids entraînés doivent être disponibles localement.
+Tester SAHI :
+
+```bash
+python src/benchmark_sahi.py --model yolo26s_visdrone.pt
+```
+
+Comparer les résolutions :
+
+```bash
+python src/benchmark_resolution.py
+```
+
+Les benchmarks utilisent actuellement le GPU. Les poids entraînés doivent être disponibles à la racine du projet.
 
 ## Résultats
 
-### Avant et après entraînement
+### Fine-tuning sur VisDrone
 
 | Modèle | AP50-95 avant | AP50-95 après |
 |---|---:|---:|
@@ -79,31 +96,41 @@ Les scripts d'entraînement et de benchmark sont actuellement configurés pour u
 | YOLO26n | 21,04 % | 33,50 % |
 | YOLO26s | 28,28 % | 37,96 % |
 
-### Résultats après entraînement
+### SAHI
 
-| Modèle | Précision | Recall | AP petits objets |
-|---|---:|---:|---:|
-| YOLO11n | 78,03 % | 44,62 % | 15,06 % |
-| YOLO26n | 75,06 % | 53,07 % | 13,30 % |
-| YOLO26s | 71,41 % | 59,49 % | 17,60 % |
+Test avec YOLO26s, des découpes de 640x640 px et un chevauchement de 20 %.
 
-La précision et le recall sont mesurés avec une confiance de 0,25 et un IoU de 0,50.
-
-### Tests de résolution sur YOLO26s
-
-| Résolution | AP50-95 | Temps d'inférence |
+| Métrique | Sans SAHI | Avec SAHI |
 |---|---:|---:|
-| 640 px | 38,1 % | 1,2 ms |
-| 960 px | 40,4 % | 1,6 ms |
-| 1280 px | 41,7 % | 2,6 ms |
+| Précision | 71,93 % | 50,33 % |
+| Recall | 59,25 % | 74,50 % |
+| AP small | 17,41 % | 17,40 % |
+| Temps de traitement | 32 ms | 367 ms |
 
-Tests réalisés sur RTX 4090 avec le même modèle entraîné à 640 px, avec un batch de 8.
+SAHI permet de détecter plus de voitures mais n'améliore quasiment pas l'AP small dans cette configuration.
 
-Les résultats concernent le jeu de validation. 
+### Comparaison des résolutions
+
+Résultats en AP small :
+
+| Modèle | 640 px | 960 px | 1280 px |
+|---|---:|---:|---:|
+| YOLO11n | 14,83 % | 15,78 % | 15,74 % |
+| YOLO26n | 13,07 % | 17,82 % | 18,71 % |
+| YOLO26s | 17,41 % | 22,34 % | 20,50 % |
+
+Pour l'instant, YOLO26s à 960 px donne les meilleurs résultats sur les petits objets.
+
+Tous les résultats concernent le jeu de validation. 
 
 ## Expériences
 
-Les résultats et les paramètres des différentes expériences sont disponibles dans le dossier `experiments`.
+Les résultats des benchmarks, les courbes d'entraînement et les paramètres utilisés sont disponibles dans le dossier `experiments`.
 
-Pour la suite, on va tester SAHI, travailler sur la détection des petites voitures et mesurer les performances sur Raspberry Pi.
+## Suite du projet
 
+- Tester d'autres architectures comme D-FINE.
+- Améliorer la détection des petites voitures.
+- Ajouter le tracking sur les vidéos.
+- Optimiser les modèles pour Raspberry Pi.
+- Évaluer les modèles sur le jeu de test.
