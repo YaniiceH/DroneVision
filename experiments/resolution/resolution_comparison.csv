@@ -1,0 +1,4 @@
+model,imgsz,precision,recall,AP50,AP50_95,preprocess_ms,inference_ms,postprocess_ms
+yolo26s_visdrone,640,0.738,0.574,0.608,0.381,0.5,1.2,0.5
+yolo26s_visdrone,960,0.717,0.601,0.642,0.404,0.9,1.6,0.5
+yolo26s_visdrone,1280,0.704,0.657,0.666,0.417,1.5,2.6,0.5
